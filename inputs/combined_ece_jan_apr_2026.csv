@@ -1,0 +1,21 @@
+Department,Semester,Course Code,Course Name,L,T,P,S,C,Faculty,Schedule,total_students,240
+ECE,2,Linear Algebra,Linear Algebra,3,1,0,0,2,Dr. Anand Barangi,Yes,80,No
+ECE,2,Optimization,Optimization,3,1,0,0,2,Dr. Dibyajyoti Guha,Yes,80,No
+ECE,2,HSS/I&E,HSS/Innovation & Entrepreneurship,3,0,0,0,3,Faculty TBD,Yes,80,No
+ECE,2,CS163,Data Structures and Algorithms,3,0,2,0,4,Dr. Prabhu Prasad,Yes,80,No
+ECE,2,Computer Architecture,Computer Architecture,3,0,2,0,2,Dr. Jagdish D.N,Yes,80,No
+ECE,2,Network Analysis,Network Analysis,3,0,0,0,3,Dr. Somen Bhattacharjee,Yes,80,No
+ECE,4,HSS/I&E,HSS/Innovation & Entrepreneurship,3,0,0,0,3,Faculty TBD,Yes,65,No
+ECE,4,EC264,Analog and Digital Communication,3,0,0,0,3,Dr. Somen Bhattacharjee,Yes,65,No
+ECE,4,EC265,Linear Integrated Circuits,1,0,2,0,2,Dr. Rajesh Kumar,Yes,65,No
+ECE,4,EC266,Control System,2,0,0,0,2,Dr. Pankaj Kumar,Yes,65,No
+ECE,4,EC267,Digital Signal Processing,2,0,0,0,2,Dr. Sibasankar Padhy,Yes,65,No
+ECE,4,EC268,Embedded System Design,3,0,0,0,3,Dr. Prakash Pawar,Yes,65,No
+ECE,4,EC301,Introduction to VLSI Design,3,0,0,0,4,Dr. Jagdish D.N,Yes,65,No
+ECE,6,EC307,Wireless Communication,3,0,2,0,4,Dr. Jagadeesha R Bhat,Yes,55,No
+ECE,6,Basket1,Reinforcement Learning,3,0,0,0,4,Dr. Dibyajyoti Guha,Yes,55,No
+ECE,6,Basket2,Computer Architecture for AI Systems,3,0,0,0,4,Dr. Nataraj,Yes,55,No
+ECE,6,Basket3,Software Design & Architecture,3,0,0,0,4,Dr. Vivek,Yes,55,No
+ECE,6,Basket4,CMOS RF Circuit Design,3,0,0,0,4,Dr. Rajesh Kumar,Yes,55,No
+ECE,6,Basket5,Remote Sensing & Applications,3,0,0,0,4,Dr. Sunil CK,Yes,55,No
+ECE,8,EC499,Major Project,0,0,0,32,8,Dr. Pankaj Kumar,Yes,45,No

@@ -8,6 +8,106 @@ from datetime import time
 import traceback
 import importlib
 import sys
+import re
+
+# Teacher name normalization mapping to handle variations
+TEACHER_NORMALIZATION = {
+    'Dr. Abdul': 'Dr. Abdul Wahid',
+    'Dr. Guha': 'Dr. Dibyajyoti Guha',
+    'Dr. Anand B': 'Dr. Anand Barangi',
+    'Dr. Chinmayananda A': 'Dr. Chinmayananda A',
+    'Dr. Kadam': 'Dr. Kadam Sameer Hari',
+    'Dr. Kumar': 'Dr. Kumar Prerit',
+    'Dr. Muthusankar': 'Dr. Muthusankar Eswaran',
+    'Dr. Muthusankar Eswaran': 'Dr. Muthusankar Eswaran',
+    'Dr. Nataraj': 'Dr. Nataraj',
+    'Dr. Nataraj R': 'Dr. Nataraj',
+    'Dr. Pankaj': 'Dr. Pankaj Kumar',
+    'Dr. Pankaj Kumar': 'Dr. Pankaj Kumar',
+    'Dr. Pavan': 'Dr. Pavan Kumar',
+    'Dr. Pavan Kumar': 'Dr. Pavan Kumar',
+    'Dr. Pramod Yelmavd': 'Dr. Pramod Yelmavad',
+    'Dr. Pramod Yelmavad': 'Dr. Pramod Yelmavad',
+    'Dr. Rajendra': 'Dr. Rajendra Hegadi',
+    'Dr. Rajendra H': 'Dr. Rajendra Hegadi',
+    'Dr. Rajendra Hegadi': 'Dr. Rajendra Hegadi',
+    'Dr. Ramesh': 'Dr. Ramesh Athe',
+    'Dr. Ramesh Athe': 'Dr. Ramesh Athe',
+    'Dr. Rajesh': 'Dr. Rajesh Kumar',
+    'Dr. Rajesh Kumar': 'Dr. Rajesh Kumar',
+    'Dr. Sandesh': 'Dr. Sandesh P',
+    'Dr. Sandesh P': 'Dr. Sandesh P',
+    'Dr. Shirshendu': 'Dr. Shirshendu Layek',
+    'Dr. Shirshendu Layek': 'Dr. Shirshendu Layek',
+    'Dr. Sibasankar': 'Dr. Sibasankar Padhy',
+    'Dr. Sibasankar Padhy': 'Dr. Sibasankar Padhy',
+    'Dr. Siddharth': 'Dr. Siddharth R',
+    'Dr. Siddharth R': 'Dr. Siddharth R',
+    'Dr. Sunil': 'Dr. Sunil CK',
+    'Dr. Sunil CK': 'Dr. Sunil CK',
+    'Dr. Sunil P V': 'Dr. Sunil P V',
+    'Dr. Sunil P': 'Dr. Sunil P V',
+    'Dr. Swagatika': 'Dr. Swagatika Sahoo',
+    'Dr. Swagatika Sahoo': 'Dr. Swagatika Sahoo',
+    'Dr. Utkarsh': 'Dr. Utkarsh Khaire',
+    'Dr. Utkarsh Khaire': 'Dr. Utkarsh Khaire',
+    'Prof. Arulalan': 'Prof. Arulalan Rajan',
+    'Prof. Arulalan Rajan': 'Prof. Arulalan Rajan',
+    'Prof. S R M': 'Prof. S R M Prasanna',
+    'Prof. S R M Prasanna': 'Prof. S R M Prasanna',
+    'Dr. Animesh': 'Dr. Animesh Chaturvedi',
+    'Dr. Animesh Chaturvedi': 'Dr. Animesh Chaturvedi',
+    'Dr. Deepak': 'Dr. Deepak KT',
+    'Dr. Deepak KT': 'Dr. Deepak KT',
+    'Dr. Dibyajyoti': 'Dr. Dibyajyoti Guha',
+    'Dr. Dibyajyoti Guha': 'Dr. Dibyajyoti Guha',
+    'Dr. Girish': 'Dr. Girish Revadigar',
+    'Dr. Girish Revadigar': 'Dr. Girish Revadigar',
+    'Dr. Vivek': 'Dr. Vivek',
+    'Dr. Sruthi': 'Dr. Sruthi',
+    'Dr. Manjunath': 'Dr. Manjunath',
+}
+
+def normalize_teacher_name(name):
+    """Normalize teacher names to remove duplicates"""
+    if not name or str(name).strip().lower() in ['nan', 'none', 'faculty tbd', '']:
+        return None
+    name = str(name).strip()
+    normalized = TEACHER_NORMALIZATION.get(name, name)
+    # Try partial match
+    for key, value in TEACHER_NORMALIZATION.items():
+        if key.lower() in name.lower() or (name.lower() in value.lower() and len(name) > 5):
+            normalized = value
+            break
+    return normalized
+
+def split_and_normalize_faculty(faculty_str):
+    """Split merged faculty names and normalize each one"""
+    if not faculty_str:
+        return []
+    
+    name = str(faculty_str).strip()
+    teachers = []
+    
+    # Split on common separators
+    for sep in [' & ', ' and ', ' / ', ',']:
+        if sep in name:
+            teachers = [t.strip() for t in name.split(sep) if t.strip()]
+            break
+    
+    if not teachers:
+        teachers = [name]
+    
+    # Normalize and filter
+    normalized = []
+    for teacher in teachers:
+        t = teacher.strip()
+        if t and t.lower() not in ['nan', 'none', 'faculty tbd', '']:
+            norm_t = normalize_teacher_name(t)
+            if norm_t and norm_t not in normalized:
+                normalized.append(norm_t)
+    
+    return normalized
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB max file size
@@ -80,18 +180,40 @@ def index():
 
 @app.route('/api/courses')
 def get_courses():
-    """Get all courses from combined.csv"""
+    """Get all courses from combined files"""
     try:
-        csv_path = os.path.join(INPUT_DIR, 'combined.csv')
-        if not os.path.exists(csv_path):
-            return jsonify({'error': 'combined.csv not found'}), 404
-        
-        df = pd.read_csv(csv_path)
-        # Replace NaN with None for proper JSON serialization
+        branch = request.args.get('branch', 'All').strip().upper()
+
+        csv_candidates = [
+            os.path.join(INPUT_DIR, 'combined.csv'),
+            os.path.join(INPUT_DIR, 'combined_jan_apr_2026.csv'),
+            os.path.join(INPUT_DIR, 'combined_dsai_jan_apr_2026.csv'),
+            os.path.join(INPUT_DIR, 'combined_ece_jan_apr_2026.csv'),
+        ]
+
+        dfs = []
+        for csv_path in csv_candidates:
+            if os.path.exists(csv_path):
+                dfs.append(pd.read_csv(csv_path))
+
+        if not dfs:
+            return jsonify({'error': 'No combined CSV found'}), 404
+
+        df = pd.concat(dfs, ignore_index=True)
+        df = df.fillna('')
+
+        # FIXED: Removed redundant .str call that caused the error
+        if branch != 'ALL':
+            df = df[df['Department'].astype(str).str.upper().str.strip() == branch]
+
+        if 'Semester' in df.columns:
+            df['semester_numeric'] = pd.to_numeric(df['Semester'], errors='coerce')
+            df = df[df['semester_numeric'] % 2 == 0]
+            df = df.drop(columns=['semester_numeric'])
+
         df = df.where(pd.notna(df), None)
         courses = df.to_dict('records')
-        
-        # Group by department and semester
+
         grouped = {}
         for course in courses:
             dept = course.get('Department', 'Unknown')
@@ -99,42 +221,112 @@ def get_courses():
             key = f"{dept} - Semester {sem}"
             if key not in grouped:
                 grouped[key] = []
-            # Convert None values to empty strings for display
             clean_course = {k: (v if v is not None else '') for k, v in course.items()}
             grouped[key].append(clean_course)
-        
+
         return jsonify({'courses': grouped})
     except Exception as e:
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/electives')
 def get_electives():
-    """Get electives from elective.csv or elective.xlsx"""
+    """Get electives from branch or master elective file"""
     try:
-        electives_csv = os.path.join(INPUT_DIR, "elective.csv")
-        electives_xlsx = os.path.join(INPUT_DIR, "elective.xlsx")
-        
-        df = None
-        if os.path.exists(electives_csv):
-            df = pd.read_csv(electives_csv)
-        elif os.path.exists(electives_xlsx):
-            df = pd.read_excel(electives_xlsx)
-        else:
+        branch = request.args.get('branch', 'All').strip().upper()
+
+        def read_csv_safe(path):
+            if os.path.exists(path):
+                return pd.read_csv(path)
+            return None
+
+        elective_files_by_branch = {
+            'CSE': [
+                os.path.join(INPUT_DIR, 'elective.csv'),
+                os.path.join(INPUT_DIR, 'elective_jan_apr_2026.csv'),
+            ],
+            'DSAI': [
+                os.path.join(INPUT_DIR, 'elective_dsai_jan_apr_2026.csv'),
+                os.path.join(INPUT_DIR, 'elective_jan_apr_2026.csv'),
+            ],
+            'ECE': [
+                os.path.join(INPUT_DIR, 'elective_ece_jan_apr_2026.csv'),
+                os.path.join(INPUT_DIR, 'elective_jan_apr_2026.csv'),
+            ],
+            'ALL': [
+                os.path.join(INPUT_DIR, 'elective.csv'),
+                os.path.join(INPUT_DIR, 'elective_jan_apr_2026.csv'),
+                os.path.join(INPUT_DIR, 'elective_dsai_jan_apr_2026.csv'),
+                os.path.join(INPUT_DIR, 'elective_ece_jan_apr_2026.csv'),
+            ]
+        }
+
+        files_to_load = elective_files_by_branch.get(branch, elective_files_by_branch['ALL'])
+
+        frames = []
+        for fpath in files_to_load:
+            df2 = read_csv_safe(fpath)
+            if df2 is not None:
+                frames.append(df2)
+
+        if not frames:
             return jsonify({'error': 'No electives file found'}), 404
-        
-        # Replace NaN with None for proper JSON serialization
+
+        df = pd.concat(frames, ignore_index=True)
+
+        if 'sem' in df.columns:
+            df['sem_numeric'] = df['sem'].astype(str).str.extract(r'(\d+)').astype(float)
+            df = df[df['sem_numeric'] % 2 == 0]
+            df = df.drop(columns=['sem_numeric'])
+
+        df = df.fillna('')
+        df = df.drop_duplicates(subset=['electives'], keep='first')
         df = df.where(pd.notna(df), None)
-        electives = df.to_dict('records')
-        # Convert None values to empty strings for display
-        clean_electives = [{k: (v if v is not None else '') for k, v in elective.items()} for elective in electives]
         
-        return jsonify({'electives': clean_electives})
+        elective_list = []
+        seen_courses = set()
+        
+        for _, row in df.iterrows():
+            sem = row.get('sem', '')
+            electives_str = str(row.get('electives', ''))
+            faculty_str = str(row.get('faculty', ''))
+            n_val = row.get('N', '')
+            
+            courses = [c.strip() for c in electives_str.split(',') if c.strip()]
+            faculty_names = split_and_normalize_faculty(faculty_str)
+
+            for idx, course in enumerate(courses):
+                course_match = re.match(r'^([^:]+)(?::\d+)?$', course.strip())
+                if not course_match:
+                    continue
+
+                course_name = course_match.group(1).strip()
+                if not course_name:
+                    continue
+
+                teacher_name = 'TBD'
+                if faculty_names:
+                    teacher_name = faculty_names[idx % len(faculty_names)]
+
+                key = f"{course_name}|{teacher_name}"
+                if key in seen_courses:
+                    continue
+                seen_courses.add(key)
+
+                elective_list.append({
+                    'sem': sem,
+                    'elective_name': course_name,
+                    'faculty': teacher_name,
+                    'count': n_val
+                })
+        
+        return jsonify({'electives': elective_list})
     except Exception as e:
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/config', methods=['GET', 'POST'])
 def handle_config():
-    """Get or update configuration"""
     if request.method == 'GET':
         config = load_config()
         return jsonify(config)
@@ -143,31 +335,15 @@ def handle_config():
             data = request.json
             config = load_config()
             
-            # Update durations
-            if 'LECTURE_MIN' in data:
-                config['LECTURE_MIN'] = int(data['LECTURE_MIN'])
-            if 'LAB_MIN' in data:
-                config['LAB_MIN'] = int(data['LAB_MIN'])
-            if 'TUTORIAL_MIN' in data:
-                config['TUTORIAL_MIN'] = int(data['TUTORIAL_MIN'])
-            if 'SELF_STUDY_MIN' in data:
-                config['SELF_STUDY_MIN'] = int(data['SELF_STUDY_MIN'])
+            # Update values
+            for key in ['LECTURE_MIN', 'LAB_MIN', 'TUTORIAL_MIN', 'SELF_STUDY_MIN']:
+                if key in data:
+                    config[key] = int(data[key])
             
-            # Update break times
-            if 'MORNING_BREAK_START' in data:
-                config['MORNING_BREAK_START'] = data['MORNING_BREAK_START']
-            if 'MORNING_BREAK_END' in data:
-                config['MORNING_BREAK_END'] = data['MORNING_BREAK_END']
-            if 'LUNCH_BREAK_START' in data:
-                config['LUNCH_BREAK_START'] = data['LUNCH_BREAK_START']
-            if 'LUNCH_BREAK_END' in data:
-                config['LUNCH_BREAK_END'] = data['LUNCH_BREAK_END']
-            if 'LECTURE_TUTORIAL_BREAK_START' in data:
-                config['LECTURE_TUTORIAL_BREAK_START'] = data['LECTURE_TUTORIAL_BREAK_START']
-            if 'LECTURE_TUTORIAL_BREAK_END' in data:
-                config['LECTURE_TUTORIAL_BREAK_END'] = data['LECTURE_TUTORIAL_BREAK_END']
+            for key in ['MORNING_BREAK_START', 'MORNING_BREAK_END', 'LUNCH_BREAK_START', 'LUNCH_BREAK_END', 'LECTURE_TUTORIAL_BREAK_START', 'LECTURE_TUTORIAL_BREAK_END']:
+                if key in data:
+                    config[key] = data[key]
             
-            # Update time slots
             if 'TIME_SLOTS' in data:
                 config['TIME_SLOTS'] = data['TIME_SLOTS']
             if 'USE_CUSTOM_SLOTS' in data:
@@ -180,15 +356,12 @@ def handle_config():
 
 @app.route('/api/generate', methods=['POST'])
 def generate_timetable():
-    """Generate timetables"""
     try:
-        # Reload the TT_gen module to pick up the latest configuration
         if 'TT_gen' in sys.modules:
             importlib.reload(sys.modules['TT_gen'])
         
-        # Import and run the generator
         import TT_gen
-        output_file = TT_gen.generate_all_timetables()
+        TT_gen.generate_all_timetables()
         return jsonify({'success': True, 'message': 'Timetables generated successfully'})
     except Exception as e:
         traceback.print_exc()
@@ -196,7 +369,6 @@ def generate_timetable():
 
 @app.route('/api/outputs')
 def list_outputs():
-    """List all output files"""
     try:
         files = []
         if os.path.exists(OUTPUT_DIR):
@@ -214,15 +386,10 @@ def list_outputs():
 
 @app.route('/api/download/<filename>')
 def download_file(filename):
-    """Download a specific output file"""
-    try:
-        return send_from_directory(OUTPUT_DIR, filename, as_attachment=True)
-    except Exception as e:
-        return jsonify({'error': str(e)}), 404
+    return send_from_directory(OUTPUT_DIR, filename, as_attachment=True)
 
 @app.route('/api/download/all')
 def download_all():
-    """Download all outputs as a zip file"""
     try:
         memory_file = BytesIO()
         with zipfile.ZipFile(memory_file, 'w', zipfile.ZIP_DEFLATED) as zf:
@@ -243,44 +410,60 @@ def download_all():
 
 @app.route('/api/teachers')
 def get_teachers():
-    """Get list of teachers from teacher_timetables.xlsx"""
     try:
-        teacher_file = os.path.join(OUTPUT_DIR, 'teacher_timetables.xlsx')
-        if not os.path.exists(teacher_file):
-            return jsonify({'error': 'Teacher timetables not found. Generate timetables first.'}), 404
-        
-        from openpyxl import load_workbook
-        wb = load_workbook(teacher_file)
-        teachers = [sheet for sheet in wb.sheetnames]
-        wb.close()
-        
+        branch = request.args.get('branch', 'All').strip().upper()
+        teacher_mapping = {}
+
+        course_files = [
+            os.path.join(INPUT_DIR, 'combined.csv'),
+            os.path.join(INPUT_DIR, 'combined_jan_apr_2026.csv'),
+            os.path.join(INPUT_DIR, 'combined_dsai_jan_apr_2026.csv'),
+            os.path.join(INPUT_DIR, 'combined_ece_jan_apr_2026.csv'),
+        ]
+
+        for path in course_files:
+            if not os.path.exists(path): continue
+            df = pd.read_csv(path)
+            for _, row in df.iterrows():
+                dep = str(row.get('Department', '')).strip().upper()
+                if branch != 'ALL' and dep != branch: continue
+
+                sem_value = row.get('Semester', '')
+                if pd.isna(sem_value) or str(sem_value).strip() == '': continue
+                try:
+                    match = re.search(r"(\d+)", str(sem_value))
+                    sem_num = int(match.group(1)) if match else None
+                except: continue
+                
+                if sem_num is None or sem_num % 2 != 0: continue
+
+                faculty_raw = str(row.get('Faculty', '')).strip()
+                for name in split_and_normalize_faculty(faculty_raw):
+                    if name:
+                        teacher_mapping.setdefault(name, set()).add(dep or 'Unknown')
+
+        teachers = sorted([{'name': n, 'branches': sorted(list(b))} for n, b in teacher_mapping.items()], key=lambda x: x['name'])
         return jsonify({'teachers': teachers})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/download/teacher/<teacher_name>')
 def download_teacher(teacher_name):
-    """Download a specific teacher's timetable"""
     try:
         from openpyxl import load_workbook, Workbook
-        
         teacher_file = os.path.join(OUTPUT_DIR, 'teacher_timetables.xlsx')
         if not os.path.exists(teacher_file):
             return jsonify({'error': 'Teacher timetables not found'}), 404
         
         wb = load_workbook(teacher_file)
-        
         if teacher_name not in wb.sheetnames:
             return jsonify({'error': 'Teacher not found'}), 404
         
-        # Create a new workbook with just this teacher's sheet
         new_wb = Workbook()
         new_wb.remove(new_wb.active)
-        
         source_sheet = wb[teacher_name]
         target_sheet = new_wb.create_sheet(teacher_name)
         
-        # Copy all cells
         from copy import copy
         for row in source_sheet.iter_rows():
             for cell in row:
@@ -290,37 +473,13 @@ def download_teacher(teacher_name):
                     target_cell.font = copy(cell.font)
                     target_cell.border = copy(cell.border)
                     target_cell.fill = copy(cell.fill)
-                    target_cell.number_format = cell.number_format
-                    target_cell.protection = copy(cell.protection)
                     target_cell.alignment = copy(cell.alignment)
         
-        # Copy column dimensions
-        for col in source_sheet.column_dimensions:
-            target_sheet.column_dimensions[col].width = source_sheet.column_dimensions[col].width
-        
-        # Copy row dimensions
-        for row in source_sheet.row_dimensions:
-            target_sheet.row_dimensions[row].height = source_sheet.row_dimensions[row].height
-        
-        # Copy merged cells
-        for merged_cell_range in source_sheet.merged_cells.ranges:
-            target_sheet.merge_cells(str(merged_cell_range))
-        
-        wb.close()
-        
-        # Save to BytesIO
         output = BytesIO()
         new_wb.save(output)
         output.seek(0)
-        
-        return send_file(
-            output,
-            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            as_attachment=True,
-            download_name=f'{teacher_name}_timetable.xlsx'
-        )
+        return send_file(output, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', as_attachment=True, download_name=f'{teacher_name}_timetable.xlsx')
     except Exception as e:
-        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':

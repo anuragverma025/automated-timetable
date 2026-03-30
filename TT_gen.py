@@ -1,7 +1,3 @@
-# TT_gen.py -- Timetable generator with basket system for cross-department electives
-# Run: python TT_gen.py
-# Requires: pandas, openpyxl
-
 import pandas as pd
 import random
 from datetime import datetime, time
@@ -13,6 +9,7 @@ import traceback
 import os
 import json
 import math
+import re
 
 # ---------------------------
 # Default Configuration
@@ -33,83 +30,37 @@ DEFAULT_CONFIG = {
     "LECTURE_TUTORIAL_BREAK_START": "15:30",
     "LECTURE_TUTORIAL_BREAK_END": "15:40",
     "TIME_SLOTS": [
-        ["07:30", "09:00"],
-        ["09:00", "09:30"],
-        ["09:30", "10:00"],
-        ["10:00", "10:30"],
-        ["10:30", "10:45"],
-        ["10:45", "11:00"],
-        ["11:00", "11:30"],
-        ["11:30", "12:00"],
-        ["12:00", "12:15"],
-        ["12:15", "12:30"],
-        ["12:30", "12:45"],
-        ["12:45", "13:00"],
-        ["13:00", "13:30"],
-        ["13:30", "14:00"],
-        ["14:00", "14:30"],
-        ["14:30", "15:00"],
-        ["15:00", "15:30"],
-        ["15:30", "15:40"],
-        ["15:40", "16:00"],
-        ["16:00", "16:30"],
-        ["16:30", "17:00"],
-        ["17:00", "17:15"],
-        ["17:15", "17:30"],
-        ["17:30", "18:00"],
-        ["18:00", "18:30"],
-        ["18:30", "23:59"]
+        ["07:30", "09:00"], ["09:00", "09:30"], ["09:30", "10:00"], ["10:00", "10:30"],
+        ["10:30", "10:45"], ["10:45", "11:00"], ["11:00", "11:30"], ["11:30", "12:00"],
+        ["12:00", "12:15"], ["12:15", "12:30"], ["12:30", "12:45"], ["12:45", "13:00"],
+        ["13:00", "13:30"], ["13:30", "14:00"], ["14:00", "14:30"], ["14:30", "15:00"],
+        ["15:00", "15:30"], ["15:30", "15:40"], ["15:40", "16:00"], ["16:00", "16:30"],
+        ["16:30", "17:00"], ["17:00", "17:15"], ["17:15", "17:30"], ["17:30", "18:00"],
+        ["18:00", "18:30"], ["18:30", "23:59"]
     ],
     "USE_CUSTOM_SLOTS": False
 }
 
-# ---------------------------
-# Load Configuration
-# ---------------------------
 def load_configuration():
     try:
-        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-            config = json.load(f)
-            print("✓ Loaded configuration from config.json")
-    except Exception:
-        print("Using default configuration")
-        config = DEFAULT_CONFIG.copy()
-    return config
+        if os.path.exists(CONFIG_PATH):
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+    except: pass
+    return DEFAULT_CONFIG.copy()
 
-# ---------------------------
-# Parse time strings
-# ---------------------------
 def parse_time_string(time_str):
     try:
-        hour, minute = map(int, time_str.split(':'))
+        hour, minute = map(int, str(time_str).split(':'))
         return time(hour, minute)
-    except:
-        return time(10, 30)
+    except: return time(10, 30)
 
-# ---------------------------
-# Generate time slots
-# ---------------------------
 def generate_time_slots(config):
     time_slots_config = config.get("TIME_SLOTS", DEFAULT_CONFIG["TIME_SLOTS"])
     slots = []
-    for slot_config in time_slots_config:
-        try:
-            start_str, end_str = slot_config
-            start = parse_time_string(start_str)
-            end = parse_time_string(end_str)
-            slots.append((start, end))
-        except:
-            continue
-    
-    if not slots:
-        slots = [
-            (time(9, 0), time(10, 30)),
-            (time(11, 0), time(12, 30)),
-            (time(14, 0), time(15, 30)),
-            (time(16, 0), time(17, 30))
-        ]
-    
-    return slots
+    for start_str, end_str in time_slots_config:
+        slots.append((parse_time_string(start_str), parse_time_string(end_str)))
+    return slots or [(time(9, 0), time(10, 30))]
 
 @dataclass
 class UnscheduledComponent:
@@ -126,29 +77,46 @@ class UnscheduledComponent:
 INPUT_DIR = os.path.join(BASE_DIR, "inputs")
 OUTPUT_DIR = os.path.join(BASE_DIR, "outputs")
 
-# ---------------------------
-# Load data
-# ---------------------------
 def load_data():
     try:
+        # Load the courses data
         df = pd.read_csv(os.path.join(INPUT_DIR, 'combined.csv'))
     except FileNotFoundError:
-        raise SystemExit("Error: 'combined.csv' not found in working directory.")
+        raise SystemExit("Error: 'combined.csv' not found in inputs directory.")
 
     try:
+        # Load rooms and normalize column names to lowercase
         rooms_df = pd.read_csv(os.path.join(INPUT_DIR, 'rooms.csv'))
+        rooms_df.columns = [c.lower().strip() for c in rooms_df.columns]
+        
+        # Map your CSV "Type" values to the generator's internal types
+        # This handles "Classroom" -> "LECTURE_ROOM" and "Lab" -> "COMPUTER_LAB"
+        type_mapping = {
+            'classroom': 'LECTURE_ROOM',
+            'lab': 'COMPUTER_LAB',
+            'seater_240': 'SEATER_240',
+            'seater_120': 'SEATER_120'
+        }
+        
+        # Apply the mapping (case-insensitive)
+        rooms_df['type'] = rooms_df['type'].astype(str).str.lower().map(type_mapping).fillna('LECTURE_ROOM')
+        
+        # Identify the room number column (yours is RoomNo, code expects roomNumber)
+        # We find the column that starts with 'room'
+        room_col = next((c for c in rooms_df.columns if 'room' in c), 'roomno')
+        
     except FileNotFoundError:
-        rooms_df = pd.DataFrame(columns=['roomNumber', 'type'])
+        print("WARNING: rooms.csv not found. Using empty defaults.")
+        rooms_df = pd.DataFrame(columns=['roomno', 'type'])
+        room_col = 'roomno'
 
-    lecture_rooms = rooms_df[rooms_df.get('type', '').str.upper() == 'LECTURE_ROOM']['roomNumber'].tolist()
-    computer_lab_rooms = rooms_df[rooms_df.get('type', '').str.upper() == 'COMPUTER_LAB']['roomNumber'].tolist()
-    large_rooms = rooms_df[rooms_df.get('type', '').str.upper() == 'SEATER_120']['roomNumber'].tolist()
-    auditorium_rooms = rooms_df[rooms_df.get('type', '').str.upper() == 'SEATER_240']['roomNumber'].tolist()
+    # Filter rooms based on the mapped types
+    lecture_rooms = rooms_df[rooms_df['type'] == 'LECTURE_ROOM'][room_col].tolist()
+    computer_lab_rooms = rooms_df[rooms_df['type'] == 'COMPUTER_LAB'][room_col].tolist()
+    large_rooms = rooms_df[rooms_df['type'] == 'SEATER_120'][room_col].tolist()
+    auditorium_rooms = rooms_df[rooms_df['type'] == 'SEATER_240'][room_col].tolist()
     
     return df, lecture_rooms, computer_lab_rooms, large_rooms, auditorium_rooms
-
-# ---------------------------
-# Load electives
 # ---------------------------
 def load_electives():
     electives_path_csv = os.path.join(INPUT_DIR, "elective.csv")
@@ -302,6 +270,15 @@ def is_elective(course_row):
     code = str(course_row.get('Course Code', '')).lower()
     keywords = ["elective", "oe", "open elective", "pe", "program elective"]
     return any(k in name for k in keywords) or any(k in code for k in keywords)
+
+def safe_get_elective_data(electives_data, semester, basket_label, key, default=None):
+    """Safely get data from electives_data structure"""
+    if not electives_data or semester not in electives_data or basket_label not in electives_data[semester]:
+        return default
+    basket_item = electives_data[semester][basket_label]
+    if isinstance(basket_item, dict):
+        return basket_item.get(key, default)
+    return default
 
 def get_course_priority(row):
     try:
@@ -558,26 +535,33 @@ def get_basket_config_for_semester(semester, electives_data):
                 'tutorials': 1,
                 'label': 'ELECTIVE'
             }
-        elif semester == 3:
+        elif semester == 2:
             return {
                 'departments': ['CSE', 'DSAI', 'ECE'],
                 'lectures': 2,
                 'tutorials': 1,
                 'label': 'ELECTIVE'
             }
-        elif semester == 5:
+        elif semester == 4:
             return {
                 'departments': ['CSE', 'DSAI', 'ECE'],
                 'lectures': 2,
                 'tutorials': 1,
                 'baskets': ['B1', 'B2']
             }
-        elif semester == 7:
+        elif semester == 6:
             return {
                 'departments': ['CSE', 'DSAI', 'ECE'],
                 'lectures': 2,
                 'tutorials': 1,
                 'baskets': ['B1', 'B2', 'B3', 'B4']
+            }
+        elif semester == 8:
+            return {
+                'departments': ['CSE', 'DSAI', 'ECE'],
+                'lectures': 0,
+                'tutorials': 1,
+                'label': 'MAJOR_PROJECT'
             }
         else:
             return None
@@ -654,9 +638,9 @@ def schedule_single_basket_with_constraints(semester, label, departments, lec_co
     electives_list = []
     
     if electives_data and semester in electives_data and label in electives_data[semester]:
-        basket_faculty = electives_data[semester][label].get('faculty', [])
-        electives_list = electives_data[semester][label].get('electives', [])
-        n_value = electives_data[semester][label].get('n_value', 1)
+        basket_faculty = safe_get_elective_data(electives_data, semester, label, 'faculty', [])
+        electives_list = safe_get_elective_data(electives_data, semester, label, 'electives', [])
+        n_value = safe_get_elective_data(electives_data, semester, label, 'n_value', 1)
     
     print(f"Basket {label} has {len(electives_list)} electives: {electives_list}")
     print(f"Using N={n_value} rooms per slot")
@@ -1287,7 +1271,7 @@ def reserve_common_free_windows(all_department_timetables, DAYS, TIME_SLOTS):
 
     from datetime import time
 
-    target_semesters = [1, 3, 5, 7]  # adjust if needed
+    target_semesters = [2, 4, 6, 8]  # even semester flow for Jan-Apr 2026
     start_limit = time(9, 0)
     end_limit = time(18, 0)
 
@@ -1624,7 +1608,7 @@ def generate_all_timetables():
                             
                             basket_faculty = []
                             if electives_data and semester in electives_data and basket_label in electives_data[semester]:
-                                basket_faculty = electives_data[semester][basket_label].get('faculty', [])
+                                basket_faculty = safe_get_elective_data(electives_data, semester, basket_label, 'faculty', [])
                             faculty_str = ", ".join(basket_faculty) if basket_faculty else "Multiple Faculty"
                             
                             for lec_info in basket_data.get('lectures', []):
@@ -1678,8 +1662,8 @@ def generate_all_timetables():
                         
                         basket_faculty = []
                         if electives_data and semester in electives_data and basket_label in electives_data[semester]:
-                            basket_faculty = electives_data[semester][basket_label].get('faculty', [])
-                            faculty_str = ", ".join(basket_faculty) if basket_faculty else "Multiple Faculty"
+                            basket_faculty = safe_get_elective_data(electives_data, semester, basket_label, 'faculty', [])
+                        faculty_str = ", ".join(basket_faculty) if basket_faculty else "Multiple Faculty"
                             
                         for lec_info in basket_data.get('lectures', []):
                             day = lec_info['day']
@@ -2878,6 +2862,141 @@ def parse_cell_for_course(cell_value):
 
     return (code, typ, room, faculty)
 
+def normalize_teacher_name(name):
+    """Normalize teacher name using mapping"""
+    if not name or str(name).strip().lower() in ['nan', 'none', 'faculty tbd', '']:
+        return None
+    
+    name = str(name).strip()
+    
+    TEACHER_NORMALIZATION = {
+        'Dr. Abdul': 'Dr. Abdul Wahid',
+        'Dr. Guha': 'Dr. Dibyajyoti Guha',
+        'Dr. Anand B': 'Dr. Anand Barangi',
+        'Dr. Chinmayananda A': 'Dr. Chinmayananda A',
+        'Dr. Kadam': 'Dr. Kadam Sameer Hari',
+        'Dr. Kumar': 'Dr. Kumar Prerit',
+        'Dr. Muthusankar': 'Dr. Muthusankar Eswaran',
+        'Dr. Muthusankar Eswaran': 'Dr. Muthusankar Eswaran',
+        'Dr. Nataraj': 'Dr. Nataraj',
+        'Dr. Nataraj R': 'Dr. Nataraj',
+        'Dr. Pankaj': 'Dr. Pankaj Kumar',
+        'Dr. Pankaj Kumar': 'Dr. Pankaj Kumar',
+        'Dr. Pavan': 'Dr. Pavan Kumar',
+        'Dr. Pavan Kumar': 'Dr. Pavan Kumar',
+        'Dr. Pramod Yelmavd': 'Dr. Pramod Yelmavad',
+        'Dr. Pramod Yelmavad': 'Dr. Pramod Yelmavad',
+        'Dr. Rajendra': 'Dr. Rajendra Hegadi',
+        'Dr. Rajendra H': 'Dr. Rajendra Hegadi',
+        'Dr. Rajendra Hegadi': 'Dr. Rajendra Hegadi',
+        'Dr. Ramesh': 'Dr. Ramesh Athe',
+        'Dr. Ramesh Athe': 'Dr. Ramesh Athe',
+        'Dr. Rajesh': 'Dr. Rajesh Kumar',
+        'Dr. Rajesh Kumar': 'Dr. Rajesh Kumar',
+        'Dr. Sandesh': 'Dr. Sandesh P',
+        'Dr. Sandesh P': 'Dr. Sandesh P',
+        'Dr. Shirshendu': 'Dr. Shirshendu Layek',
+        'Dr. Shirshendu Layek': 'Dr. Shirshendu Layek',
+        'Dr. Sibasankar': 'Dr. Sibasankar Padhy',
+        'Dr. Sibasankar Padhy': 'Dr. Sibasankar Padhy',
+        'Dr. Siddharth': 'Dr. Siddharth R',
+        'Dr. Siddharth R': 'Dr. Siddharth R',
+        'Dr. Sunil': 'Dr. Sunil CK',
+        'Dr. Sunil CK': 'Dr. Sunil CK',
+        'Dr. Sunil P V': 'Dr. Sunil P V',
+        'Dr. Sunil P': 'Dr. Sunil P V',
+        'Dr. Swagatika': 'Dr. Swagatika Sahoo',
+        'Dr. Swagatika Sahoo': 'Dr. Swagatika Sahoo',
+        'Dr. Utkarsh': 'Dr. Utkarsh Khaire',
+        'Dr. Utkarsh Khaire': 'Dr. Utkarsh Khaire',
+        'Prof. Arulalan': 'Prof. Arulalan Rajan',
+        'Prof. Arulalan Rajan': 'Prof. Arulalan Rajan',
+        'Prof. S R M': 'Prof. S R M Prasanna',
+        'Prof. S R M Prasanna': 'Prof. S R M Prasanna',
+        'Dr. Animesh': 'Dr. Animesh Chaturvedi',
+        'Dr. Animesh Chaturvedi': 'Dr. Animesh Chaturvedi',
+        'Dr. Deepak': 'Dr. Deepak KT',
+        'Dr. Deepak KT': 'Dr. Deepak KT',
+        'Dr. Dibyajyoti': 'Dr. Dibyajyoti Guha',
+        'Dr. Dibyajyoti Guha': 'Dr. Dibyajyoti Guha',
+        'Dr. Girish': 'Dr. Girish Revadigar',
+        'Dr. Girish Revadigar': 'Dr. Girish Revadigar',
+        'Dr. Vivek': 'Dr. Vivek',
+        'Dr. Sruthi': 'Dr. Sruthi',
+        'Dr. Manjunath': 'Dr. Manjunath',
+    }
+    
+    if name in TEACHER_NORMALIZATION:
+        return TEACHER_NORMALIZATION[name]
+    
+    for key, value in TEACHER_NORMALIZATION.items():
+        if key.lower() in name.lower() or name.lower() in value.lower():
+            return value
+    
+    return name
+
+def is_merged_teacher_name(name):
+    """Check if name contains merged faculty (e.g., 'Dr. A & Dr. B')"""
+    if not name:
+        return False
+    name_str = str(name).strip()
+    merged_indicators = [' & ', ' and ', ' / ']
+    return any(indicator in name_str for indicator in merged_indicators)
+
+def split_and_normalize_faculty(faculty_str):
+    """Split merged faculty names and normalize each one"""
+    if not faculty_str:
+        return []
+    
+    name = str(faculty_str).strip()
+    teachers = []
+    
+    # Split on common separators
+    for sep in [' & ', ' and ', ' / ', ',']:
+        if sep in name:
+            teachers = [t.strip() for t in name.split(sep) if t.strip()]
+            break
+    
+    if not teachers:
+        teachers = [name]
+    
+    # Normalize and filter
+    normalized = []
+    for teacher in teachers:
+        t = teacher.strip()
+        if t and t.lower() not in ['nan', 'none', 'faculty tbd', '']:
+            norm_t = normalize_teacher_name(t)
+            if norm_t and norm_t not in normalized:
+                normalized.append(norm_t)
+    
+    return normalized
+
+def load_electives_from_mapping():
+    """Load electives from elective_assignment.csv"""
+    elective_mapping_path = os.path.join(INPUT_DIR, "elective_assignment.csv")
+    
+    if not os.path.exists(elective_mapping_path):
+        return {}
+    
+    try:
+        df = pd.read_csv(elective_mapping_path)
+        elective_faculty_map = {}
+        
+        for _, row in df.iterrows():
+            teacher = str(row.get('teacher', '')).strip()
+            elective = str(row.get('elective_name', '')).strip()
+            semester = str(row.get('semester', '')).strip()
+            
+            if teacher and elective:
+                teacher = normalize_teacher_name(teacher)
+                if teacher:
+                    elective_faculty_map.setdefault(teacher, []).append(f"{elective} ({semester})")
+        
+        return elective_faculty_map
+    except Exception as e:
+        print(f"Warning: Could not load electives mapping: {e}")
+        return {}
+
 def create_teacher_and_unscheduled_from_combined(timetable_filename, unscheduled_components, config):
     try:
         wb = load_workbook(timetable_filename, data_only=True)
@@ -2943,8 +3062,43 @@ def create_teacher_and_unscheduled_from_combined(timetable_filename, unscheduled
                         if not f or str(f).strip().upper() in ["BREAK", "MINOR SLOT", "NAN", "NONE", "", "MULTIPLE FACULTY"]:
                             continue
 
-                        teacher_slots.setdefault(f, {d: {i: '' for i in range(len(slot_headers))} for d in range(len(config.get("days", DEFAULT_CONFIG["days"])))})
-                        teacher_slots[f][day_idx][c - 2] = f"{code} {typ}\n({sheetname})\nRoom: {room}" if code else ''
+                        # Normalize teacher name
+                        normalized_f = normalize_teacher_name(f)
+                        if not normalized_f:
+                            continue
+                            
+                        teacher_slots.setdefault(normalized_f, {d: {i: '' for i in range(len(slot_headers))} for d in range(len(config.get("days", DEFAULT_CONFIG["days"])))})
+                        teacher_slots[normalized_f][day_idx][c - 2] = f"{code} {typ}\n({sheetname})\nRoom: {room}" if code else ''
+
+    # Remove duplicate/merged entries and normalize teacher names in teacher_slots
+    normalized_teacher_slots = {}
+    for teacher, slots in teacher_slots.items():
+        # Skip merged teacher entries
+        if is_merged_teacher_name(teacher):
+            print(f"Removing merged teacher entry: {teacher}")
+            # Split and add individually
+            individual_teachers = split_and_normalize_faculty(teacher)
+            for ind_teacher in individual_teachers:
+                if ind_teacher not in normalized_teacher_slots:
+                    normalized_teacher_slots[ind_teacher] = {d: {i: '' for i in range(len(slot_headers))} for d in range(len(config.get("days", DEFAULT_CONFIG["days"])))}
+                # Merge slots
+                for d in slots:
+                    for i in slots[d]:
+                        if slots[d][i]:
+                            normalized_teacher_slots[ind_teacher][d][i] = slots[d][i]
+        else:
+            normalized_f = normalize_teacher_name(teacher)
+            if normalized_f:
+                if normalized_f not in normalized_teacher_slots:
+                    normalized_teacher_slots[normalized_f] = slots
+                else:
+                    # Merge with existing
+                    for d in slots:
+                        for i in slots[d]:
+                            if slots[d][i] and not normalized_teacher_slots[normalized_f][d][i]:
+                                normalized_teacher_slots[normalized_f][d][i] = slots[d][i]
+    
+    teacher_slots = normalized_teacher_slots
 
     twb = Workbook()
     if "Sheet" in twb.sheetnames:
@@ -2957,12 +3111,20 @@ def create_teacher_and_unscheduled_from_combined(timetable_filename, unscheduled
     title_font = Font(bold=True, size=14)
     cell_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
+    # Load electives mapping
+    elective_faculty_map = load_electives_from_mapping()
+
     for teacher in sorted(teacher_slots.keys()):
+        # Skip merged teacher entries like "Dr. A & Dr. B"
+        if is_merged_teacher_name(teacher):
+            print(f"Skipping merged teacher entry: {teacher}")
+            continue
+            
         safe_name = teacher[:31] or "Unknown"
         ws = twb.create_sheet(title=safe_name)
 
         ws.merge_cells("A1:{}1".format(get_column_letter(len(slot_headers) + 1)))
-        title_cell = ws.cell(row=1, column=1, value=f"{teacher} — Weekly Timetable")
+        title_cell = ws.cell(row=1, column=1, value=f"{teacher} — Weekly Timetable (Core + Elective)")
         title_cell.font = title_font
         title_cell.alignment = Alignment(horizontal="center", vertical="center")
 
@@ -2988,6 +3150,20 @@ def create_teacher_and_unscheduled_from_combined(timetable_filename, unscheduled
         ws.column_dimensions["A"].width = 15
         for col in range(2, len(slot_headers) + 2):
             ws.column_dimensions[get_column_letter(col)].width = 20
+
+        # Add electives summary sheet
+        if teacher in elective_faculty_map and elective_faculty_map[teacher]:
+            ews = twb.create_sheet(title="Electives")
+            ews.append(["Electives Assigned to {}".format(teacher)])
+            ews.append([])  # Blank row
+            
+            for elective in sorted(elective_faculty_map[teacher]):
+                ews.append([elective])
+            
+            # Format electives sheet
+            for cell in ews[1]:
+                cell.font = header_font
+            ews.column_dimensions["A"].width = 50
 
     twb.save(os.path.join(OUTPUT_DIR, "teacher_timetables.xlsx"))
     print("Saved teacher_timetables.xlsx")

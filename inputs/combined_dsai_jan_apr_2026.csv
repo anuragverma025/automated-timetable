@@ -1,0 +1,19 @@
+Department,Semester,Course Code,Course Name,L,T,P,S,C,Faculty,Schedule,total_students,240
+DSAI,2,Linear Algebra,Linear Algebra,3,1,0,0,2,Dr. Anand Barangi,Yes,60,No
+DSAI,2,Optimization,Optimization,3,1,0,0,2,Dr. Dibyajyoti Guha,Yes,60,No
+DSAI,2,HSS/I&E,HSS/Innovation & Entrepreneurship,3,0,0,0,3,Faculty TBD,Yes,60,No
+DSAI,2,CS163,Data Structures and Algorithms,3,0,2,0,4,Dr. Sunil Saumya,Yes,60,No
+DSAI,2,Computer Architecture,Computer Architecture,3,0,2,0,2,Dr. Manjunath K V,Yes,60,No
+DSAI,2,Data Curation Techniques,Data Curation Techniques,2,0,2,0,3,Dr. Ramesh Athe,Yes,60,No
+DSAI,4,HSS/I&E,HSS/Innovation & Entrepreneurship,3,0,0,0,3,Faculty TBD,Yes,50,No
+DSAI,4,DS308,Data Security and Privacy,3,1,0,0,4,Dr. Girish Revadigar,Yes,50,No
+DSAI,4,DA263,Big Data Analytics,3,0,0,0,4,Dr. Animesh Chaturvedi,Yes,50,No
+DSAI,4,DA264,Database Management and Warehousing,3,0,0,0,4,Dr. Utkarsh Khaire,Yes,50,No
+DSAI,4,DA265,Deep Learning,3,0,0,0,4,Dr. Shirshendu Layek,Yes,50,No
+DSAI,6,DS308,Data Security and Privacy,3,1,0,0,4,Dr. Girish Revadigar,Yes,40,No
+DSAI,6,Basket1,Reinforcement Learning,3,0,0,0,4,Dr. Dibyajyoti Guha,Yes,40,No
+DSAI,6,Basket2,Computer Architecture for AI Systems,3,0,0,0,4,Dr. Nataraj,Yes,40,No
+DSAI,6,Basket3,Software Design & Architecture,3,0,0,0,4,Dr. Vivek,Yes,40,No
+DSAI,6,Basket4,CMOS RF Circuit Design,3,0,0,0,4,Dr. Rajesh Kumar,Yes,40,No
+DSAI,6,Basket5,Remote Sensing & Applications,3,0,0,0,4,Dr. Sunil CK,Yes,40,No
+DSAI,8,DS499,Major Project,0,0,0,32,8,Dr. Manjunath,Yes,35,No

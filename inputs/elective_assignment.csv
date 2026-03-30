@@ -1,0 +1,96 @@
+semester,elective_name,teacher,students_count,branch
+2nd,Consumer Psychology and Decision Making,Dr. Sandesh P,30,DSAI
+2nd,Fundamentals of Sensing and Control II,Dr. Abdul Wahid,45,DSAI
+2nd,Introduction to Blockchain,Dr. Rajendra Hegadi,25,DSAI
+2nd,Introduction to Cybersecurity,Prof. S R M Prasanna,60,DSAI
+2nd,Introduction to Data Analytics,Dr. Abdul Wahid,50,DSAI
+2nd,Introduction to Financial Analytics,Dr. Muthusankar Eswaran,70,DSAI
+2nd,Introduction to IoT,Prof. S R M Prasanna,25,DSAI
+2nd,Linux for Engineers,Dr. Rajendra Hegadi,40,DSAI
+2nd,Principles of Quantum Physics,Dr. Sandesh P,80,DSAI
+2nd,Strategic Management,Dr. Shirshendu Layek,35,DSAI
+2nd,Visual Design- Principles and Application in Product Communication,Dr. Shirshendu Layek,90,DSAI
+4th,Causal Inference,Dr. Chinmayananda A,50,DSAI
+4th,Digital Forensic,Dr. Abdul Wahid,55,DSAI
+4th,Edge AI Systems Design,Dr. Deepak KT,60,DSAI
+4th,Embedded Intelligent Sensing Systems,Dr. Sibasankar Padhy,65,DSAI
+4th,Operating System,Dr. Siddharth R,70,DSAI
+4th,Time Series Forecasting and Applications,Dr. Nataraj,55,DSAI
+6th,Advanced Optimization Techniques,Dr. Sruthi,70,DSAI
+6th,Bioinformatics,Dr. Sunil P V,60,DSAI
+6th,Biometric Security and Forensics,Dr. Pavan Kumar,65,DSAI
+6th,Blockchain Technology,Dr. Utkarsh Khaire,60,DSAI
+6th,CMOS RF Circuit Design,Dr. Rajesh Kumar,75,DSAI
+6th,Cloud Computing and AI Services,Dr. Rajesh Kumar,60,DSAI
+6th,Computer Architecture for AI Systems,Dr. Nataraj,65,DSAI
+6th,Deep Learning for Computer Vision,Dr. Chinmayananda A,70,DSAI
+6th,Deep Speech Processing,Dr. Sunil CK,70,DSAI
+6th,Design Thinking and Innovation,Dr. Nataraj,70,DSAI
+6th,DevSecOps,Dr. Pramod Yelmavad,65,DSAI
+6th,Device-Circuit Co-Design,Dr. Rajendra Hegadi,60,DSAI
+6th,Explainable AI,Dr. Siddharth R,60,DSAI
+6th,Federated Learning,Dr. Pavan Kumar,50,DSAI
+6th,Full Stack Development II,Dr. Vivek,65,DSAI
+6th,GPU Computing,Dr. Pramod Yelmavad,65,DSAI
+6th,Graph Theory,Dr. Anand Barangi,70,DSAI
+6th,Industrial IoT,Dr. Dibyajyoti Guha,55,DSAI
+6th,Introduction to 5G,Dr. Girish Revadigar,55,DSAI
+6th,Large Language Model,Dr. Siddharth R,60,DSAI
+6th,Mathematics for Modern Applications,Dr. Sunil P V,55,DSAI
+6th,Natural Language Processing,Prof. Arulalan Rajan,65,DSAI
+6th,Quantum Hardware and Systems,Dr. Animesh Chaturvedi,65,DSAI
+6th,Reinforcement Learning,Dr. Dibyajyoti Guha,70,DSAI
+6th,Remote Sensing & Applications,Dr. Sunil CK,70,DSAI
+6th,Software Design & Architecture,Dr. Vivek,60,DSAI
+6th,Statistics for Health Technology,Dr. Ramesh Athe,55,DSAI
+6th,Virtualisation and Cloud Computing,Dr. Girish Revadigar,70,DSAI
+8th,Major Project,Dr. Manjunath,40,DSAI
+2nd,Consumer Psychology and Decision Making,Dr. Swagatika Sahoo,30,ECE
+2nd,Fundamentals of Sensing and Control-II,Dr. Muthusankar Eswaran,45,ECE
+2nd,Introduction to Blockchain,Dr. Swagatika Sahoo,25,ECE
+2nd,Introduction to Cybersecurity,Prof. S R M Prasanna,60,ECE
+2nd,Introduction to Data Analytics,Dr. Abdul Wahid,70,ECE
+2nd,Introduction to Financial Analytics,Dr. Sandesh P,70,ECE
+2nd,Introduction to IoT,Dr. Shirshendu Layek,25,ECE
+2nd,Introduction to Sensor Technology,Dr. Muthusankar Eswaran,60,ECE
+2nd,Linux for Engineers,Dr. Rajendra Hegadi,40,ECE
+2nd,Principles of Quantum Physics,Dr. Abdul Wahid,80,ECE
+2nd,Strategic Management,Dr. Shirshendu Layek,35,ECE
+2nd,Visual Design,Dr. Sandesh P,50,ECE
+4th,Causal Inference,Dr. Chinmayananda A,50,ECE
+4th,Digital Forensic,Dr. Abdul Wahid,55,ECE
+4th,Edge AI Systems Design,Dr. Deepak KT,60,ECE
+4th,Embedded Intelligent Sensing Systems,Dr. Sibasankar Padhy,65,ECE
+4th,Operating System,Dr. Siddharth R,70,ECE
+4th,Time Series Forecasting and Applications,Dr. Nataraj,55,ECE
+6th,Advanced Optimization Techniques,Prof. S R M Prasanna,70,ECE
+6th,Bioinformatics,Dr. Sunil P V,60,ECE
+6th,Biometric Security and Forensics,Dr. Pavan Kumar,65,ECE
+6th,Blockchain Technology,Dr. Utkarsh Khaire,60,ECE
+6th,CMOS RF Circuit Design,Dr. Rajesh Kumar,75,ECE
+6th,Cloud Computing and AI Services,Dr. Vivek,60,ECE
+6th,Computer Architecture for AI Systems,Dr. Nataraj,65,ECE
+6th,Deep Learning for Computer Vision,Dr. Chinmayananda A,70,ECE
+6th,Deep Speech Processing,Dr. Rajesh Kumar,70,ECE
+6th,Design Thinking and Innovation,Prof. Arulalan Rajan,70,ECE
+6th,DevSecOps,Dr. Sunil CK,65,ECE
+6th,Device-Circuit Co-Design,Dr. Rajendra Hegadi,60,ECE
+6th,Environmental Studies,Dr. Sunil P V,40,ECE
+6th,Explainable AI,Dr. Siddharth R,60,ECE
+6th,Federated Learning,Dr. Siddharth R,50,ECE
+6th,Full Stack Development II,Dr. Dibyajyoti Guha,65,ECE
+6th,GPU Computing,Dr. Pramod Yelmavad,65,ECE
+6th,Graph Theory,Dr. Anand Barangi,70,ECE
+6th,Industrial IoT,Dr. Jagadeesha R Bhat,55,ECE
+6th,Introduction to 5G,Dr. Nataraj,55,ECE
+6th,Large Language Model,Dr. Pramod Yelmavad,60,ECE
+6th,Mathematics for Modern Applications,Dr. Girish Revadigar,55,ECE
+6th,Mini Project-I,Dr. Pavan Kumar,40,ECE
+6th,Natural Language Processing,Dr. Sruthi,65,ECE
+6th,Quantum Hardware and Systems,Dr. Animesh Chaturvedi,65,ECE
+6th,Reinforcement Learning,Dr. Dibyajyoti Guha,70,ECE
+6th,Remote Sensing & Applications,Dr. Sunil CK,70,ECE
+6th,Software Design & Architecture,Dr. Vivek,60,ECE
+6th,Statistics for Health Technology,Dr. Ramesh Athe,55,ECE
+6th,Virtualisation and Cloud Computing,Dr. Girish Revadigar,70,ECE
+8th,Major Project,Dr. Pankaj Kumar,45,ECE

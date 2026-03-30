@@ -518,6 +518,15 @@
                 <div class="card">
                     <h3>All Courses</h3>
                     <div class="filter-container">
+                        <label for="course-branch" style="font-weight:bold; margin-right: 10px;">Branch:</label>
+                        <select id="course-branch" onchange="loadCourses()" class="filter-input" style="width: 180px;">
+                            <option value="All">All</option>
+                            <option value="CSE">CSE</option>
+                            <option value="DSAI">DSAI</option>
+                            <option value="ECE">ECE</option>
+                        </select>
+                    </div>
+                    <div class="filter-container">
                         <input type="text" id="course-filter" placeholder="Search courses by code or name..." class="filter-input">
                         <button class="filter-button" onclick="filterCourses()">Filter</button>
                     </div>
@@ -528,7 +537,16 @@
             <!-- Electives Tab -->
             <div id="electives" class="tab-content">
                 <div class="card">
-                    <h3>Courses</h3>
+                    <h3>Electives</h3>
+                    <div class="filter-container">
+                        <label for="elective-branch" style="font-weight:bold; margin-right: 10px;">Branch:</label>
+                        <select id="elective-branch" onchange="loadElectives()" class="filter-input" style="width: 180px;">
+                            <option value="All">All</option>
+                            <option value="CSE">CSE</option>
+                            <option value="DSAI">DSAI</option>
+                            <option value="ECE">ECE</option>
+                        </select>
+                    </div>
                     <div id="electives-list"></div>
                 </div>
             </div>
@@ -630,6 +648,15 @@
 
                 <div class="card">
                     <h3>Teacher Timetables</h3>
+                    <div class="filter-container">
+                        <label for="teacher-branch" style="font-weight:bold; margin-right: 10px;">Branch:</label>
+                        <select id="teacher-branch" onchange="loadTeachers()" class="filter-input" style="width: 180px;">
+                            <option value="All">All</option>
+                            <option value="CSE">CSE</option>
+                            <option value="DSAI">DSAI</option>
+                            <option value="ECE">ECE</option>
+                        </select>
+                    </div>
                     <p style="color: #6c757d; margin-bottom: 15px;">Select teachers to download their individual timetables:</p>
                     <div id="teachers-list" class="teacher-select"></div>
                     <button class="btn btn-success" onclick="downloadSelectedTeachers()" style="margin-top: 15px;">
@@ -715,7 +742,8 @@
         
         async function loadCourses() {
             try {
-                const response = await fetch('/api/courses');
+                const branch = document.getElementById('course-branch')?.value || 'All';
+                const response = await fetch('/api/courses?branch=' + encodeURIComponent(branch));
                 const data = await response.json();
 
                 if (data.error) {
@@ -797,7 +825,8 @@ function renderCourses() {
         // Load electives
         async function loadElectives() {
             try {
-                const response = await fetch('/api/electives');
+                const branch = document.getElementById('elective-branch')?.value || 'All';
+                const response = await fetch('/api/electives?branch=' + encodeURIComponent(branch));
                 const data = await response.json();
 
                 if (data.error) {
@@ -807,20 +836,18 @@ function renderCourses() {
                 }
 
                 let html = '<div class="table-container"><table>';
-                html += '<thead><tr><th>No of Courses</th><th>Elective</th></tr></thead><tbody>';
-                
-		data.electives.forEach(elective => {
-    			const values = Object.values(elective);
-    			html += `<tr>
-        				<td>${values[0] || ''}</td>
-        				<td>${values[1] || ''}</td>
-        				<td>${values[2] || ''}</td>
-    				</tr>`;
-		});
-                
-                html += '</tbody></table></div>';
+                html += '<thead><tr><th>Semester</th><th>Elective Name</th><th>Faculty</th></tr></thead><tbody>';
 
-                document.getElementById('electives-list').innerHTML = html;
+                data.electives.forEach(elective => {
+                    html += `<tr>
+                        <td>${elective.sem || ''}</td>
+                        <td>${elective.elective_name || ''}</td>
+                        <td style="color: #6c757d; font-size: 0.9em;">${elective.faculty || 'TBD'}</td>
+                    </tr>`;
+                });
+
+                html += '</tbody></table></div>';
+                document.getElementById('electives-list').innerHTML = html || '<p>No electives found.</p>';
             } catch (error) {
                 showAlert('Error loading electives: ' + error.message, 'error');
             }
@@ -975,7 +1002,8 @@ async function generateTimetable(e) {
         // Load teachers
         async function loadTeachers() {
             try {
-                const response = await fetch('/api/teachers');
+                const branch = document.getElementById('teacher-branch')?.value || 'All';
+                const response = await fetch('/api/teachers?branch=' + encodeURIComponent(branch));
                 const data = await response.json();
 
                 if (data.error) {
@@ -986,15 +1014,19 @@ async function generateTimetable(e) {
 
                 let html = '';
                 data.teachers.forEach(teacher => {
+                    // support format {name, branches} or plain name string
+                    const displayName = (typeof teacher === 'string') ? teacher : teacher.name;
+                    const branches = (typeof teacher === 'object' && teacher.branches) ? ` (${teacher.branches.join(', ')})` : '';
                     html += `
                         <label class="teacher-checkbox">
-                            <input type="checkbox" value="${teacher}" class="teacher-check">
-                            <span>${teacher}</span>
+                            <input type="checkbox" value="${displayName}" class="teacher-check">
+                            <span>${displayName}${branches}</span>
                         </label>
                     `;
                 });
 
-                document.getElementById('teachers-list').innerHTML = html;
+                document.getElementById('teachers-list').innerHTML = html || '<p>No teachers found.</p>';
+
             } catch (error) {
                 console.error('Error loading teachers:', error);
             }
@@ -1026,6 +1058,9 @@ async function generateTimetable(e) {
 
         // Initial load
         loadOverviewStats();
+        loadCourses();
+        loadElectives();
+        loadTeachers();
     </script>
 </body>
 </html>
