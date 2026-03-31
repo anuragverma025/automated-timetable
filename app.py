@@ -184,22 +184,11 @@ def get_courses():
     try:
         branch = request.args.get('branch', 'All').strip().upper()
 
-        csv_candidates = [
-            os.path.join(INPUT_DIR, 'combined.csv'),
-            os.path.join(INPUT_DIR, 'combined_jan_apr_2026.csv'),
-            os.path.join(INPUT_DIR, 'combined_dsai_jan_apr_2026.csv'),
-            os.path.join(INPUT_DIR, 'combined_ece_jan_apr_2026.csv'),
-        ]
+        combined_path = os.path.join(INPUT_DIR, 'combined.csv')
+        if not os.path.exists(combined_path):
+            return jsonify({'error': 'No combined.csv found in inputs'}), 404
 
-        dfs = []
-        for csv_path in csv_candidates:
-            if os.path.exists(csv_path):
-                dfs.append(pd.read_csv(csv_path))
-
-        if not dfs:
-            return jsonify({'error': 'No combined CSV found'}), 404
-
-        df = pd.concat(dfs, ignore_index=True)
+        df = pd.read_csv(combined_path)
         df = df.fillna('')
 
         # FIXED: Removed redundant .str call that caused the error
@@ -240,39 +229,11 @@ def get_electives():
                 return pd.read_csv(path)
             return None
 
-        elective_files_by_branch = {
-            'CSE': [
-                os.path.join(INPUT_DIR, 'elective.csv'),
-                os.path.join(INPUT_DIR, 'elective_jan_apr_2026.csv'),
-            ],
-            'DSAI': [
-                os.path.join(INPUT_DIR, 'elective_dsai_jan_apr_2026.csv'),
-                os.path.join(INPUT_DIR, 'elective_jan_apr_2026.csv'),
-            ],
-            'ECE': [
-                os.path.join(INPUT_DIR, 'elective_ece_jan_apr_2026.csv'),
-                os.path.join(INPUT_DIR, 'elective_jan_apr_2026.csv'),
-            ],
-            'ALL': [
-                os.path.join(INPUT_DIR, 'elective.csv'),
-                os.path.join(INPUT_DIR, 'elective_jan_apr_2026.csv'),
-                os.path.join(INPUT_DIR, 'elective_dsai_jan_apr_2026.csv'),
-                os.path.join(INPUT_DIR, 'elective_ece_jan_apr_2026.csv'),
-            ]
-        }
+        elective_path = os.path.join(INPUT_DIR, 'elective.csv')
+        if not os.path.exists(elective_path):
+            return jsonify({'error': 'No elective.csv found in inputs'}), 404
 
-        files_to_load = elective_files_by_branch.get(branch, elective_files_by_branch['ALL'])
-
-        frames = []
-        for fpath in files_to_load:
-            df2 = read_csv_safe(fpath)
-            if df2 is not None:
-                frames.append(df2)
-
-        if not frames:
-            return jsonify({'error': 'No electives file found'}), 404
-
-        df = pd.concat(frames, ignore_index=True)
+        df = pd.read_csv(elective_path)
 
         if 'sem' in df.columns:
             df['sem_numeric'] = df['sem'].astype(str).str.extract(r'(\d+)').astype(float)
@@ -414,33 +375,33 @@ def get_teachers():
         branch = request.args.get('branch', 'All').strip().upper()
         teacher_mapping = {}
 
-        course_files = [
-            os.path.join(INPUT_DIR, 'combined.csv'),
-            os.path.join(INPUT_DIR, 'combined_jan_apr_2026.csv'),
-            os.path.join(INPUT_DIR, 'combined_dsai_jan_apr_2026.csv'),
-            os.path.join(INPUT_DIR, 'combined_ece_jan_apr_2026.csv'),
-        ]
+        combined_path = os.path.join(INPUT_DIR, 'combined.csv')
+        if not os.path.exists(combined_path):
+            return jsonify({'error': 'No combined.csv found in inputs'}), 404
 
-        for path in course_files:
-            if not os.path.exists(path): continue
-            df = pd.read_csv(path)
-            for _, row in df.iterrows():
-                dep = str(row.get('Department', '')).strip().upper()
-                if branch != 'ALL' and dep != branch: continue
+        df = pd.read_csv(combined_path)
+        for _, row in df.iterrows():
+            dep = str(row.get('Department', '')).strip().upper()
+            if branch != 'ALL' and dep != branch:
+                continue
 
-                sem_value = row.get('Semester', '')
-                if pd.isna(sem_value) or str(sem_value).strip() == '': continue
-                try:
-                    match = re.search(r"(\d+)", str(sem_value))
-                    sem_num = int(match.group(1)) if match else None
-                except: continue
-                
-                if sem_num is None or sem_num % 2 != 0: continue
+            sem_value = row.get('Semester', '')
+            if pd.isna(sem_value) or str(sem_value).strip() == '':
+                continue
 
-                faculty_raw = str(row.get('Faculty', '')).strip()
-                for name in split_and_normalize_faculty(faculty_raw):
-                    if name:
-                        teacher_mapping.setdefault(name, set()).add(dep or 'Unknown')
+            try:
+                match = re.search(r"(\d+)", str(sem_value))
+                sem_num = int(match.group(1)) if match else None
+            except:
+                continue
+
+            if sem_num is None or sem_num % 2 != 0:
+                continue
+
+            faculty_raw = str(row.get('Faculty', '')).strip()
+            for name in split_and_normalize_faculty(faculty_raw):
+                if name:
+                    teacher_mapping.setdefault(name, set()).add(dep or 'Unknown')
 
         teachers = sorted([{'name': n, 'branches': sorted(list(b))} for n, b in teacher_mapping.items()], key=lambda x: x['name'])
         return jsonify({'teachers': teachers})

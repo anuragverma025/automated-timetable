@@ -88,22 +88,38 @@ def load_data():
         # Load rooms and normalize column names to lowercase
         rooms_df = pd.read_csv(os.path.join(INPUT_DIR, 'rooms.csv'))
         rooms_df.columns = [c.lower().strip() for c in rooms_df.columns]
-        
+
         # Map your CSV "Type" values to the generator's internal types
-        # This handles "Classroom" -> "LECTURE_ROOM" and "Lab" -> "COMPUTER_LAB"
         type_mapping = {
             'classroom': 'LECTURE_ROOM',
             'lab': 'COMPUTER_LAB',
             'seater_240': 'SEATER_240',
             'seater_120': 'SEATER_120'
         }
-        
-        # Apply the mapping (case-insensitive)
-        rooms_df['type'] = rooms_df['type'].astype(str).str.lower().map(type_mapping).fillna('LECTURE_ROOM')
-        
-        # Identify the room number column (yours is RoomNo, code expects roomNumber)
-        # We find the column that starts with 'room'
-        room_col = next((c for c in rooms_df.columns if 'room' in c), 'roomno')
+
+        type_columns = [c for c in rooms_df.columns if c == 'type']
+        if type_columns:
+            type_df = rooms_df[type_columns]
+            # Coalesce multiple type columns if duplicates exist
+            if isinstance(type_df, pd.DataFrame):
+                type_series = type_df.bfill(axis=1).iloc[:, 0]
+            else:
+                type_series = type_df
+            rooms_df['type'] = type_series.astype(str).str.strip().str.lower().map(type_mapping).fillna('LECTURE_ROOM')
+        else:
+            rooms_df['type'] = 'LECTURE_ROOM'
+
+        # Drop duplicate column labels to avoid ambiguous indexing
+        if rooms_df.columns.duplicated().any():
+            rooms_df = rooms_df.loc[:, ~rooms_df.columns.duplicated()]
+
+        # Identify the room number column (prefer explicit name)
+        if 'roomnumber' in rooms_df.columns:
+            room_col = 'roomnumber'
+        elif 'roomno' in rooms_df.columns:
+            room_col = 'roomno'
+        else:
+            room_col = next((c for c in rooms_df.columns if 'room' in c), 'roomno')
         
     except FileNotFoundError:
         print("WARNING: rooms.csv not found. Using empty defaults.")
@@ -122,15 +138,12 @@ def load_electives():
     electives_path_csv = os.path.join(INPUT_DIR, "elective.csv")
     electives_path_xlsx = os.path.join(INPUT_DIR, "elective.xlsx")
     
-    electives_df = None
-    
     if os.path.exists(electives_path_csv):
         electives_df = pd.read_csv(electives_path_csv)
     elif os.path.exists(electives_path_xlsx):
         electives_df = pd.read_excel(electives_path_xlsx)
-    
-    if electives_df is None:
-        return None
+    else:
+        raise FileNotFoundError("Error: 'elective.csv' not found in inputs directory.")
     
     electives_dict = {}
     

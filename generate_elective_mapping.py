@@ -147,20 +147,8 @@ def parse_electives_csv(filepath, branch, semester_filter=None):
     
     return data
 
-# Process DSAI branch
-dsai_data = parse_electives_csv(
-    'inputs/elective_dsai_jan_apr_2026.csv',
-    'DSAI'
-)
-
-# Process ECE branch
-ece_data = parse_electives_csv(
-    'inputs/elective_ece_jan_apr_2026.csv',
-    'ECE'
-)
-
-# Combine
-all_data = dsai_data + ece_data
+# Process canonical elective data
+all_data = parse_electives_csv('inputs/elective.csv', 'ALL')
 
 # Create DataFrame and save
 if all_data:
